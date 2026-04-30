@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stat-descApp | Ingénierie Statistique</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <nav class="bg-indigo-900 text-white shadow-2xl p-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center flex-wrap gap-4">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">📊</span>
+                <h1 class="text-xl font-extrabold tracking-tight">Stat-descApp <span class="text-indigo-400">PRO</span></h1>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <form method="GET" action="/" class="flex items-center gap-2">
+                    <label class="text-xs font-bold text-indigo-300">Filtre :</label>
+                    <select name="filter_classe" onchange="this.form.submit()" class="bg-indigo-800 text-white text-xs px-2 py-1 rounded border border-indigo-700 outline-none">
+                        <option value="Toutes">Toutes les classes</option>
+                        {% for c in all_classes %}
+                        <option value="{{ c }}" {% if current_filter == c %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                
+                <a href="/export" class="bg-green-600 hover:bg-green-500 px-3 py-1 rounded text-xs font-bold transition">📥 Exporter CSV</a>
+                <a href="/reset" onclick="return confirm('Réinitialiser la base de données ?')" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-xs font-bold transition">🗑️ Reset</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-100" id="form-container">
+                <h2 class="text-gray-400 text-xs font-bold uppercase mb-4 tracking-widest" id="form-title">Nouvelle donnée</h2>
+                <form action="/collecter" method="post" class="space-y-4">
+                    <input type="hidden" name="item_id" id="item_id" value="new">
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Classe Statistique</label>
+                        <select name="classe" id="input_classe" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-2 ring-indigo-500">
+                            <option value="Série A">Série A</option>
+                            <option value="Série B">Série B</option>
+                            <option value="Groupe Contrôle">Groupe Contrôle</option>
+                            <option value="Échantillon Test">Échantillon Test</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Libellé variable</label>
+                        <input type="text" name="libelle" id="input_libelle" required class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-2 ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Valeur (Réel)</label>
+                        <input type="number" step="0.001" name="valeur" id="input_valeur" required class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-2 ring-indigo-500 font-mono">
+                    </div>
+                    <button type="submit" id="submit_btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg shadow-lg transition transform active:scale-95">
+                        ENREGISTRER
+                    </button>
+                    <button type="button" onclick="cancelEdit()" id="cancel_btn" class="hidden w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 rounded-lg mt-2 transition">
+                        Annuler la modification
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="lg:col-span-3 space-y-6">
+            
+            {% if stats %}
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div class="bg-white p-4 rounded-xl border-l-4 border-indigo-500 shadow-sm">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">Moyenne</p>
+                    <p class="text-2xl font-black text-gray-800">{{ stats['moyenne'] }}</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border-l-4 border-green-500 shadow-sm">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">Médiane</p>
+                    <p class="text-2xl font-black text-gray-800">{{ stats['mediane'] }}</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border-l-4 border-yellow-500 shadow-sm">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">Écart-Type (σ)</p>
+                    <p class="text-2xl font-black text-gray-800">{{ stats['ecart_type'] }}</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border-l-4 border-purple-500 shadow-sm">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">Asymétrie (Skew)</p>
+                    <p class="text-2xl font-black text-gray-800">{{ stats['skewness'] }}</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border-l-4 border-blue-500 shadow-sm">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">Effectif (N)</p>
+                    <p class="text-2xl font-black text-gray-800">{{ stats['count'] }}</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <h3 class="text-sm font-bold text-gray-700 mb-4">Moyennes Comparatives</h3>
+                    <canvas id="barChart" height="200"></canvas>
+                </div>
+                <div class="md:col-span-1 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <h3 class="text-sm font-bold text-gray-700 mb-4">Répartition des effectifs</h3>
+                    <canvas id="pieChart" height="200"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-4 border-b border-gray-50 bg-gray-50/50 flex justify-between items-center">
+                    <h3 class="text-sm font-bold text-gray-700">Registre des données</h3>
+                </div>
+                <div class="overflow-y-auto max-h-[300px]">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-gray-100 text-gray-600 text-[10px] uppercase font-bold sticky top-0">
+                            <tr>
+                                <th class="px-4 py-3">Classe</th>
+                                <th class="px-4 py-3">Libellé</th>
+                                <th class="px-4 py-3">Valeur</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            {% for item in data_list %}
+                            <tr class="hover:bg-indigo-50/30 transition group">
+                                <td class="px-4 py-3 font-semibold text-indigo-700 text-xs">{{ item.classe }}</td>
+                                <td class="px-4 py-3 text-gray-600">{{ item.libelle }}</td>
+                                <td class="px-4 py-3 font-mono font-bold">{{ item.valeur }}</td>
+                                <td class="px-4 py-3 text-right space-x-2">
+                                    <button onclick="editData('{{ item.id }}', '{{ item.classe }}', '{{ item.libelle }}', '{{ item.valeur }}')" class="text-blue-500 hover:text-blue-700 text-xs font-bold opacity-0 group-hover:opacity-100 transition">Éditer</button>
+                                    <a href="/supprimer/{{ item.id }}" class="text-red-400 hover:text-red-600 text-xs font-bold opacity-0 group-hover:opacity-100 transition">Supprimer</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="bg-indigo-50 border-2 border-dashed border-indigo-200 rounded-2xl p-20 text-center">
+                <p class="text-indigo-400 font-medium">Aucune donnée trouvée. Commencez la collecte !</p>
+            </div>
+            {% endif %}
+
+        </div>
+    </main>
+
+    <script>
+        // --- 1. Gestion de la Modification des données ---
+        function editData(id, classe, libelle, valeur) {
+            document.getElementById('item_id').value = id;
+            document.getElementById('input_classe').value = classe;
+            document.getElementById('input_libelle').value = libelle;
+            document.getElementById('input_valeur').value = valeur;
+            
+            document.getElementById('form-title').innerText = "Modifier la donnée";
+            document.getElementById('form-title').classList.replace('text-gray-400', 'text-blue-500');
+            document.getElementById('submit_btn').innerText = "METTRE À JOUR";
+            document.getElementById('submit_btn').classList.replace('bg-indigo-600', 'bg-blue-600');
+            document.getElementById('cancel_btn').classList.remove('hidden');
+        }
+
+        function cancelEdit() {
+            document.getElementById('item_id').value = 'new';
+            document.getElementById('input_classe').selectedIndex = 0;
+            document.getElementById('input_libelle').value = '';
+            document.getElementById('input_valeur').value = '';
+            
+            document.getElementById('form-title').innerText = "Nouvelle donnée";
+            document.getElementById('form-title').classList.replace('text-blue-500', 'text-gray-400');
+            document.getElementById('submit_btn').innerText = "ENREGISTRER";
+            document.getElementById('submit_btn').classList.replace('bg-blue-600', 'bg-indigo-600');
+            document.getElementById('cancel_btn').classList.add('hidden');
+        }
+
+        // --- 2. Initialisation des Graphiques avec JSON ---
+        const chartsData = JSON.parse(document.getElementById('mes-donnees').textContent);
+
+        const labels = chartsData.labels || [];
+        const dataValues = chartsData.values || [];
+        const distLabels = chartsData.dist_labels || [];
+        const distValues = chartsData.dist_values || [];
+        if (labels.length > 0) {
+            // Graphique en Barres (Moyennes)
+            new Chart(document.getElementById('barChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Moyenne',
+                        data: dataValues,
+                        backgroundColor: 'rgba(79, 70, 229, 0.7)',
+                        borderRadius: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // Graphique en Anneau (Répartition)
+            new Chart(document.getElementById('pieChart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: distLabels,
+                    datasets: [{
+                        data: distValues,
+                        backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ec4899']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+    </script>
+</body>
+</html>
